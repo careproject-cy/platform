@@ -2,7 +2,7 @@
 import React, { useState, useRef, useEffect } from 'react'
 import Image from 'next/image'
 import { twMerge } from 'tailwind-merge'
-import { Chip, Col, IconButton, Row } from "@vaneui/ui"
+import { Chip, Col, IconButton, Link, Row } from "@vaneui/ui"
 import { ChevronLeft, ChevronRight } from 'react-feather'
 
 interface GalleryProps {
@@ -35,6 +35,32 @@ const SquareImage = ({ src, alt, size, className, imageClassName, onClick, prelo
   );
 }
 
+const fileSlug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "dog"
+
+// Cross-origin <a download> is ignored, so fetch the photo and save it from a blob URL.
+const downloadPhoto = async (e: React.MouseEvent, src: string, filename: string) => {
+  e.preventDefault()
+  try {
+    const blob = await (await fetch(src)).blob()
+    const file = new File([blob], filename, { type: blob.type })
+    // Phones: the share sheet offers "Save Image" to the photo library.
+    if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] })
+        return
+      } catch (err) {
+        if ((err as Error).name === "AbortError") return
+      }
+    }
+    const url = URL.createObjectURL(blob)
+    const a = Object.assign(document.createElement("a"), { href: url, download: filename })
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  } catch {
+    window.open(src, "_blank", "noopener")
+  }
+}
+
 const Gallery: React.FC<GalleryProps> = ({ images, className, chipText, alt, alts }) => {
   const baseAlt = alt || "Photo"
   const altFor = (idx: number) => alts?.[idx] || `${baseAlt} – photo ${idx + 1}`
@@ -64,6 +90,8 @@ const Gallery: React.FC<GalleryProps> = ({ images, className, chipText, alt, alt
       }
     }
   }, [visible])
+
+  const photoName = `${fileSlug(baseAlt)}-photo-${visible + 1}.${images[visible].match(/\.(\w+)$/)?.[1] ?? "jpg"}`
 
   const nextImage = () => {
     setVisible((prevVisible) => (prevVisible + 1) % images.length)
@@ -116,6 +144,11 @@ const Gallery: React.FC<GalleryProps> = ({ images, className, chipText, alt, alt
             </button>
           ))}
         </Row>
+        <Link sm secondary href={images[visible]} download={photoName}
+              onClick={(e) => downloadPhoto(e, images[visible], photoName)}
+              className="self-start">
+          Download photo
+        </Link>
       </Col>
     </Row>
   )
