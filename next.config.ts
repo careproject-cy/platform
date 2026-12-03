@@ -13,6 +13,49 @@ const mediaHostnames = Array.from(
   ),
 );
 
+// Admin uploads PUT straight to the S3 bucket (clientUploads), so connect-src needs its hosts.
+const s3UploadOrigins =
+  process.env.S3_BUCKET && process.env.S3_REGION
+    ? [
+        `https://${process.env.S3_BUCKET}.s3.${process.env.S3_REGION}.amazonaws.com`,
+        `https://${process.env.S3_BUCKET}.s3.amazonaws.com`,
+      ]
+    : [];
+const mediaOrigins = mediaHostnames.map((h) => `https://${h}`);
+const ahrefs = 'https://analytics.ahrefs.com';
+// Next's dev server (HMR, React debugging) needs eval; production builds do not.
+const isDev = process.env.NODE_ENV !== 'production';
+
+// Pages are statically cached, so a per-request nonce is not an option; inline scripts stay allowed.
+const contentSecurityPolicy = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ''} ${ahrefs}`,
+  "style-src 'self' 'unsafe-inline'",
+  // Payload admin shows each signed-in user's Gravatar.
+  `img-src 'self' data: blob: ${mediaOrigins.join(' ')} https://www.gravatar.com`,
+  "font-src 'self' data:",
+  `connect-src 'self' ${ahrefs} ${[...mediaOrigins, ...s3UploadOrigins].join(' ')}`,
+  `media-src 'self' blob: ${mediaOrigins.join(' ')}`,
+  "worker-src 'self' blob:",
+  "manifest-src 'self'",
+  "frame-src 'none'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+].join('; ');
+
+const permissionsPolicy = [
+  'camera=()',
+  'microphone=()',
+  'geolocation=()',
+  'payment=()',
+  'usb=()',
+  'serial=()',
+  'bluetooth=()',
+  'browsing-topics=()',
+].join(', ');
+
 const nextConfig: NextConfig = {
   images: {
     minimumCacheTTL: 2678400, // 31 days
@@ -43,6 +86,8 @@ const nextConfig: NextConfig = {
           // Stops /admin being framed, so a volunteer cannot be clickjacked into destructive actions.
           { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
+          { key: 'Content-Security-Policy', value: contentSecurityPolicy },
+          { key: 'Permissions-Policy', value: permissionsPolicy },
         ],
       },
       {
