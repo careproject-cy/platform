@@ -129,9 +129,12 @@ export interface Dog {
   id: number;
   name: string;
   /**
-   * URL segment, e.g. "luna" for /dogs/germasogeia/luna. Changing it breaks existing links.
+   * URL segment, e.g. "luna" for /dogs/germasogeia/luna. Lowercase; changing it breaks existing links.
    */
   slug: string;
+  /**
+   * Keep the shelter the dog came from, even after adoption: set Status to Adopted instead. Old links to a moved dog still redirect.
+   */
   location: 'germasogeia' | 'mesageitonia' | 'other' | 'adopted';
   status: 'Available' | 'Reserved' | 'In foster care' | 'Not available' | 'Adopted';
   added: string;
@@ -167,7 +170,6 @@ export interface Media {
    * Describe the photo for screen readers and SEO.
    */
   alt?: string | null;
-  prefix?: string | null;
   updatedAt: string;
   createdAt: string;
   url?: string | null;
@@ -231,7 +233,7 @@ export interface Post {
    */
   visible?: boolean | null;
   /**
-   * Short summary shown on cards and in search results.
+   * Short summary shown on cards and in search results. Aim for 120-155 characters; longer text is cut off in search results.
    */
   description: string;
   coverImage: number | Media;
@@ -261,6 +263,7 @@ export interface User {
   resetPasswordExpiration?: string | null;
   salt?: string | null;
   hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
   loginAttempts?: number | null;
   lockUntil?: string | null;
   sessions?:
@@ -397,7 +400,6 @@ export interface PostsSelect<T extends boolean = true> {
  */
 export interface MediaSelect<T extends boolean = true> {
   alt?: T;
-  prefix?: T;
   updatedAt?: T;
   createdAt?: T;
   url?: T;
@@ -468,6 +470,7 @@ export interface UsersSelect<T extends boolean = true> {
   resetPasswordExpiration?: T;
   salt?: T;
   hash?: T;
+  resetPasswordRequestedAt?: T;
   loginAttempts?: T;
   lockUntil?: T;
   sessions?:
